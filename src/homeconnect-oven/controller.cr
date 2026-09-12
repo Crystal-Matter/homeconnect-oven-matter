@@ -378,22 +378,20 @@ class HomeconnectOven::Controller
   end
 
   private def any_to_i32(any : JSON::Any?) : Int32?
-    return nil unless any
+    return unless any
 
     case raw = any.raw
     when Int32
       raw
     when Int64
-      return nil if raw < Int32::MIN || raw > Int32::MAX
+      return if raw < Int32::MIN || raw > Int32::MAX
       raw.to_i32
     when Float64
       value = raw.to_i64
-      return nil if value < Int32::MIN || value > Int32::MAX
+      return if value < Int32::MIN || value > Int32::MAX
       value.to_i32
     when String
       raw.to_i32?
-    else
-      nil
     end
   end
 

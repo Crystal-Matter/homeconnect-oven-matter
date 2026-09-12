@@ -61,11 +61,11 @@ end
 describe HomeconnectOven::Matter do
   it "maps microwave endpoint commands to microwave/stop actions" do
     control = FakeOvenControl.new
-    device = build_device(control, "/tmp/spec_microwave_storage.json")
+    device = build_device(control, "/tmp/spec_microwave_storage.yml")
 
-    device.microwave_level_cluster.level = 254_u8
-    device.microwave_on_off_cluster.on = true
-    device.microwave_on_off_cluster.on = false
+    device.microwave_level.level = 254_u8
+    device.microwave_on_off.on = true
+    device.microwave_on_off.on = false
 
     control.microwave_calls.should_not be_empty
     control.microwave_calls.last.should eq(100)
@@ -74,11 +74,11 @@ describe HomeconnectOven::Matter do
 
   it "maps preheat slider levels into the requested temperature range" do
     control = FakeOvenControl.new
-    device = build_device(control, "/tmp/spec_preheat_storage.json")
+    device = build_device(control, "/tmp/spec_preheat_storage.yml")
 
-    device.preheat_on_off_cluster.on = true
-    device.preheat_level_cluster.level = 130_u8
-    device.preheat_level_cluster.level = 254_u8
+    device.preheat_on_off.on = true
+    device.preheat_level.level = 130_u8
+    device.preheat_level.level = 254_u8
 
     control.preheat_calls.first.should eq(180)
     control.preheat_calls[1].should be > 100
@@ -95,14 +95,14 @@ describe HomeconnectOven::Matter do
       power_on: true
     )
 
-    device = build_device(control, "/tmp/spec_sync_storage.json")
+    device = build_device(control, "/tmp/spec_sync_storage.yml")
     device.sync_status_from_oven(refresh: false)
 
-    device.door_contact_cluster.state_value?.should be_false
-    device.operation_contact_cluster.state_value?.should be_false
-    device.power_button_cluster.on?.should be_true
-    device.pause_resume_button_cluster.on?.should be_true
-    device.cavity_temperature_cluster.measured_value.should eq(18_200_i16)
+    device.door_contact.state_value?.should be_false
+    device.operation_contact.state_value?.should be_false
+    device.power_button.on?.should be_true
+    device.pause_resume_button.on?.should be_true
+    device.cavity_temperature.measured_value.should eq(18_200_i16)
 
     control.power_calls.should be_empty
     control.pause_calls.should eq(0)
@@ -111,7 +111,7 @@ describe HomeconnectOven::Matter do
 
   it "drives pause/resume endpoint based on operation state" do
     control = FakeOvenControl.new
-    device = build_device(control, "/tmp/spec_pause_storage.json")
+    device = build_device(control, "/tmp/spec_pause_storage.yml")
 
     control.snapshot = HomeconnectOven::Controller::Snapshot.new(
       operation_state: "Pause",
@@ -121,7 +121,7 @@ describe HomeconnectOven::Matter do
       power_on: true
     )
     device.sync_status_from_oven(refresh: false)
-    device.pause_resume_button_cluster.on = true
+    device.pause_resume_button.on = true
 
     control.snapshot = HomeconnectOven::Controller::Snapshot.new(
       operation_state: "Run",
@@ -131,7 +131,7 @@ describe HomeconnectOven::Matter do
       power_on: true
     )
     device.sync_status_from_oven(refresh: false)
-    device.pause_resume_button_cluster.on = false
+    device.pause_resume_button.on = false
 
     control.resume_calls.should eq(1)
     control.pause_calls.should eq(1)
@@ -139,12 +139,12 @@ describe HomeconnectOven::Matter do
 
   it "resets visual control endpoints when operation transitions inactive" do
     control = FakeOvenControl.new
-    device = build_device(control, "/tmp/spec_operation_reset_storage.json")
+    device = build_device(control, "/tmp/spec_operation_reset_storage.yml")
 
-    device.microwave_level_cluster.level = 200_u8
-    device.preheat_level_cluster.level = 200_u8
-    device.microwave_on_off_cluster.on = true
-    device.preheat_on_off_cluster.on = true
+    device.microwave_level.level = 200_u8
+    device.preheat_level.level = 200_u8
+    device.microwave_on_off.on = true
+    device.preheat_on_off.on = true
 
     control.snapshot = HomeconnectOven::Controller::Snapshot.new(
       operation_state: "Run",
@@ -164,24 +164,24 @@ describe HomeconnectOven::Matter do
     )
     device.sync_status_from_oven(refresh: false)
 
-    device.operation_contact_cluster.state_value?.should be_true
-    device.microwave_on_off_cluster.on?.should be_false
-    device.preheat_on_off_cluster.on?.should be_false
-    device.microwave_level_cluster.current_level.should eq(1_u8)
-    device.preheat_level_cluster.current_level.should eq(1_u8)
+    device.operation_contact.state_value?.should be_true
+    device.microwave_on_off.on?.should be_false
+    device.preheat_on_off.on?.should be_false
+    device.microwave_level.current_level.should eq(1_u8)
+    device.preheat_level.current_level.should eq(1_u8)
   end
 
   it "does not execute microwave or preheat commands at 0% slider level" do
     control = FakeOvenControl.new
-    device = build_device(control, "/tmp/spec_zero_level_storage.json")
+    device = build_device(control, "/tmp/spec_zero_level_storage.yml")
 
-    device.preheat_level_cluster.level = 1_u8
-    device.preheat_on_off_cluster.on = true
-    device.microwave_level_cluster.level = 1_u8
-    device.microwave_on_off_cluster.on = true
+    device.preheat_level.level = 1_u8
+    device.preheat_on_off.on = true
+    device.microwave_level.level = 1_u8
+    device.microwave_on_off.on = true
 
     control.preheat_calls.should be_empty
     control.microwave_calls.should be_empty
-    device.microwave_on_off_cluster.on?.should be_false
+    device.microwave_on_off.on?.should be_false
   end
 end

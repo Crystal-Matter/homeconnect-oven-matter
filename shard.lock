@@ -2,11 +2,11 @@ version: 2.0
 shards:
   ameba:
     git: https://github.com/veelenga/ameba.git
-    version: 1.6.4
+    version: 1.7.0
 
   bindata:
     git: https://github.com/spider-gazelle/bindata.git
-    version: 2.1.1
+    version: 3.2.1
 
   cmac:
     git: https://github.com/spider-gazelle/cmac.git
@@ -14,7 +14,7 @@ shards:
 
   dns:
     git: https://github.com/spider-gazelle/dns.git
-    version: 1.5.0
+    version: 1.6.1
 
   ed25519:
     git: https://github.com/spider-gazelle/ed25519.git
@@ -34,7 +34,7 @@ shards:
 
   matter:
     git: https://github.com/crystal-matter/matter.git
-    version: 0.1.0+git.commit.d8e56a2d9991b912674b402d78209c5c62f322c4
+    version: 0.2.0+git.commit.1ee3c4317ff596c1c882bb0855b5c382cf15cda2
 
   openssl_ext:
     git: https://github.com/spider-gazelle/openssl_ext.git
@@ -46,7 +46,7 @@ shards:
 
   tlv:
     git: https://github.com/crystal-matter/tlv.git
-    version: 1.0.0+git.commit.889ebc321fd27b302b6ec0d43b75377155cb836b
+    version: 2.0.0
 
   verhoeff:
     git: https://github.com/crystal-matter/verhoeff.git

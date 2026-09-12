@@ -12,7 +12,7 @@ services:
       HC_CIPHER: PSK
       HC_DEVICE_XML: /certs/${HC_DEVICE_XML}
       HC_FEATURE_XML: /certs/${HC_FEATURE_XML}
-      MATTER_STORAGE_FILE: /data/homeconnect_oven_matter_storage.json
+      MATTER_STORAGE_FILE: /data/homeconnect_oven_matter_storage.yml
       HC_POLL_INTERVAL: "5"
       LOG_LEVEL: info
     volumes:

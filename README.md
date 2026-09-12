@@ -10,12 +10,15 @@ When uncommissioned, it prints the Matter QR code and setup PIN to stdout.
 ## Endpoints
 
 1. `endpoint 1` microwave slider: `OnOff + LevelControl` (`0..100%` -> `1..100s`)
-1. `endpoint 2` preheat slider: `LevelControl` (`0..100%` -> `100..200°C`)
+1. `endpoint 2` preheat slider: `OnOff + LevelControl` (`0..100%` -> `100..200°C`)
 1. `endpoint 3` cavity temperature sensor: `TemperatureMeasurement`
 1. `endpoint 4` door contact sensor: `BooleanState`
 1. `endpoint 5` operation-state contact sensor: `BooleanState`
 1. `endpoint 6` power button endpoint: `OnOff`
 1. `endpoint 7` pause/resume button endpoint: `OnOff`
+
+Both sliders are Dimmable Lights, so they also carry the `Groups` cluster that device
+type requires; every endpoint carries `Identify` and a `FixedLabel` naming it.
 
 ## Local Run
 
@@ -39,7 +42,15 @@ Environment variables are also supported:
 - `HC_CIPHER`
 - `HC_DEVICE_XML`
 - `HC_FEATURE_XML`
-- `MATTER_STORAGE_FILE`
+- `MATTER_STORAGE_FILE` (default: `data/homeconnect_oven_matter_storage.yml`)
+
+  Matter 0.2 changed the storage format. Convert a device commissioned by an earlier build
+  once, offline, and it stays paired:
+
+  ```shell
+  bin/matter-storage migrate --from legacy:data/homeconnect_oven_matter_storage.json \
+                             --to yaml:data/homeconnect_oven_matter_storage.yml
+  ```
 - `HC_POLL_INTERVAL`
 - `LOG_LEVEL`
 
