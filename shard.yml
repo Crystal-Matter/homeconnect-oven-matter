@@ -1,25 +1,26 @@
 name: homeconnect-oven-matter
-version: 0.1.0
-
-dependencies:
-  matter:
-    github: Crystal-Matter/matter
-
-  homeconnect_local:
-    github: stakach/homeconnect_crystal
-
-  goban:
-    github: soya-daizu/goban
-
-development_dependencies:
-  ameba:
-    github: veelenga/ameba
+version: 0.2.0
+crystal: ">= 1.22.0"
+license: MIT
 
 authors:
   - Stephen von Takach <steve@place.technology>
 
-targets:
-  oven:
-    main: src/homeconnect-oven-matter.cr
+dependencies:
+  matter:
+    github: Crystal-Matter/matter
+    branch: develop
 
-license: MIT
+  homeconnect_local:
+    github: stakach/homeconnect_crystal
+
+development_dependencies:
+  ameba:
+    github: crystal-ameba/ameba
+    version: "~> 1.7.0"
+
+targets:
+  homeconnect-oven-matter:
+    main: src/homeconnect-oven-matter.cr
+  ameba:
+    main: lib/ameba/src/cli.cr

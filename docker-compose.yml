@@ -1,25 +1,36 @@
 services:
   homeconnect-oven-matter:
+    container_name: homeconnect-oven
+    image: stakach/homeconnect-oven-matter:latest
     # build: .
-    image: stakach/oven:latest
-    container_name: homeconnect-oven-matter
     network_mode: host
     restart: unless-stopped
+    user: "${MATTER_UID:-1000}:${MATTER_GID:-1000}"
     environment:
-      HC_OVEN_IP: ${HC_OVEN_IP}
-      HC_PSK64: ${HC_PSK64}
-      HC_IDENTITY: homeconnect
-      HC_CIPHER: PSK
-      HC_DEVICE_XML: /certs/${HC_DEVICE_XML}
-      HC_FEATURE_XML: /certs/${HC_FEATURE_XML}
-      MATTER_STORAGE_FILE: /data/homeconnect_oven_matter_storage.yml
-      HC_POLL_INTERVAL: "5"
-      LOG_LEVEL: info
-    volumes:
-      - ./certs:/certs:ro
-      - ./data:/data
+      MATTER_PORT: "${MATTER_PORT:-5540}"
+      LOG_LEVEL: "${LOG_LEVEL:-info}"
+    # at most 5 MB of output, servers often run from SD cards
     logging:
-      driver: json-file
+      driver: local
       options:
-        max-size: "10mb"
-        max-file: "1"
+        max-size: "2500k"
+        max-file: "2"
+    volumes:
+      - type: bind
+        source: ./config.yaml
+        target: /app/config.yaml
+        read_only: true
+        bind:
+          create_host_path: false
+      # each oven's DeviceDescription.xml and FeatureMapping.xml
+      - type: bind
+        source: ./profiles
+        target: /app/profiles
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ./matter-data
+        target: /data
+        bind:
+          create_host_path: false

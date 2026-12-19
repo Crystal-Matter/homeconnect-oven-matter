@@ -1,3 +1,4 @@
-require "./homeconnect-oven"
+require "./homeconnect_oven"
+require "./homeconnect_oven/cli"
 
-HomeconnectOven::CLI.run
+exit HomeconnectOven::CLI.run

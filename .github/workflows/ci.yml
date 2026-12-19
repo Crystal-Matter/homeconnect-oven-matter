@@ -1,0 +1,51 @@
+name: CI
+on: [push, pull_request]
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: crystal-lang/install-crystal@v1
+        with:
+          crystal: "1.22"
+      - run: shards install --frozen
+      - run: crystal tool format --check
+      - run: shards build ameba
+      - run: bin/ameba
+      - run: crystal spec
+      - run: shards build homeconnect-oven-matter
+      - run: docker compose config --quiet
+
+  docker:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: docker/setup-buildx-action@v3
+      - name: Build image
+        run: docker buildx build --platform linux/amd64 --tag homeconnect-oven-matter:ci --load .
+      - name: Run image
+        run: docker run --rm homeconnect-oven-matter:ci --help
+
+  # Publishes stakach/homeconnect-oven-matter:latest for amd64 and arm64 once main passes.
+  # Skipped until the repository has a DOCKERHUB_USERNAME variable and a
+  # DOCKERHUB_TOKEN secret.
+  publish:
+    needs: [check, docker]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && vars.DOCKERHUB_USERNAME != ''
+    runs-on: ubuntu-latest
+    concurrency:
+      group: publish-image
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v7
+      - uses: docker/setup-qemu-action@v3
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/login-action@v3
+        with:
+          username: ${{ vars.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+      - run: ./scripts/publish-image.sh

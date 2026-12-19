@@ -1,0 +1,76 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Home Connect ovens",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "oven"
+  ],
+  "properties": {
+    "oven": {
+      "title": "Ovens",
+      "description": "Each oven becomes one Matter device with its controls grouped under it. Download each oven's profile with the Home Connect Profile Downloader (target openHAB) and copy its two XML files into the bridge's profiles directory",
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "name",
+          "host",
+          "key",
+          "device_description",
+          "feature_mapping"
+        ],
+        "properties": {
+          "id": {
+            "title": "ID",
+            "description": "Identifies the oven to home apps and is never shown. Lower case letters, digits, '_' or '-'. Keep it the same when you rename the oven or its address changes, a new ID is a new oven",
+            "type": "string",
+            "pattern": "^[a-z0-9_-]{1,32}$"
+          },
+          "name": {
+            "title": "Name",
+            "description": "Shown in home apps. At most 32 bytes",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 32
+          },
+          "host": {
+            "title": "Address",
+            "description": "The oven's IP address or host name on the local network",
+            "type": "string",
+            "pattern": "^[^\\s/]+$"
+          },
+          "key": {
+            "title": "Key",
+            "description": "The oven's key from its Home Connect profile",
+            "type": "string",
+            "pattern": "^[A-Za-z0-9_-]+={0,2}$",
+            "x-secret": true
+          },
+          "device_description": {
+            "title": "Device description file",
+            "description": "The name of the oven's DeviceDescription.xml file in the profiles directory",
+            "type": "string",
+            "pattern": "^[A-Za-z0-9_][A-Za-z0-9_. -]*$"
+          },
+          "feature_mapping": {
+            "title": "Feature mapping file",
+            "description": "The name of the oven's FeatureMapping.xml file in the profiles directory",
+            "type": "string",
+            "pattern": "^[A-Za-z0-9_][A-Za-z0-9_. -]*$"
+          },
+          "poll_interval": {
+            "title": "Seconds between status reads",
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 300,
+            "default": 5
+          }
+        }
+      }
+    }
+  }
+}

@@ -1,6 +1,6 @@
-.git
-.gitignore
-bin
-tmp
-spec
-data
+**
+!Dockerfile
+!shard.yml
+!shard.lock
+!src/
+!src/**

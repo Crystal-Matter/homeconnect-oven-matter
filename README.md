@@ -1,93 +1,129 @@
 # homeconnect-oven-matter
 
-Matter bridge service for a HomeConnect oven using `homeconnect_local` over TLS-PSK.
-
-The service is non-interactive and binds Matter UDP on an ephemeral port (`port: 0`).
-When uncommissioned, it prints the Matter QR code and setup PIN to stdout.
+Bridge Home Connect ovens to a Matter controller. The bridge talks to each oven on the local network, over the oven's own TLS-PSK connection, with [homeconnect_local](https://github.com/stakach/homeconnect_crystal). Each oven becomes one Matter device with its controls grouped under it. It runs on its own with Docker Compose, or under [matter-manager](https://github.com/Crystal-Matter/matter-manager). [Crystal Matter](https://github.com/Crystal-Matter/matter)
 
 ![Image](https://github.com/user-attachments/assets/3a7d6920-2d43-4676-bd52-758723f34a47)
 
-## Endpoints
+## The oven's profile
 
-1. `endpoint 1` microwave slider: `OnOff + LevelControl` (`0..100%` -> `1..100s`)
-1. `endpoint 2` preheat slider: `OnOff + LevelControl` (`0..100%` -> `100..200°C`)
-1. `endpoint 3` cavity temperature sensor: `TemperatureMeasurement`
-1. `endpoint 4` door contact sensor: `BooleanState`
-1. `endpoint 5` operation-state contact sensor: `BooleanState`
-1. `endpoint 6` power button endpoint: `OnOff`
-1. `endpoint 7` pause/resume button endpoint: `OnOff`
+The bridge needs each oven's key and its two description files, which come from your Home Connect account:
 
-Both sliders are Dimmable Lights, so they also carry the `Groups` cluster that device
-type requires; every endpoint carries `Identify` and a `FixedLabel` naming it.
+1. Run the [Home Connect Profile Downloader](https://github.com/bruestel/homeconnect-profile-downloader) and select "openHAB" as the target.
+2. Unpack the ZIP file it downloads. For each appliance it holds the key, a `..._DeviceDescription.xml` file and a `..._FeatureMapping.xml` file.
+3. Copy the oven's two XML files into the bridge's `profiles/` directory. Under matter-manager that is `<MANAGER_HOME>/bridges/homeconnect-oven-matter/profiles/` on the server.
 
-## Local Run
+The files must be readable by the account the bridge runs as. They're never committed, and matter-manager keeps them across updates and includes them in its backups.
 
-Use the [Home Connect Profile Downloader](https://github.com/bruestel/homeconnect-profile-downloader) to download your Appliance profiles, select "openHAB" as target. The downloaded ZIP-file contains each Appliance encryption Key and feature descriptions, place these in the certs folder.
+## Configuration
 
-```bash
-crystal run src/homeconnect-oven-matter.cr -- \
-  --ip=192.168.4.79 \
-  --psk64='gU_uf9kitLaAaisF5C8NIA' \
-  --identity=homeconnect \
-  --cipher=PSK \
-  --device-xml=./certs/039024000094_DeviceDescription.xml \
-  --feature-xml=./certs/039024000094_FeatureMapping.xml
+Copy `config.example.yaml` to `config.yaml`:
+
+```yaml
+oven:
+  - id: "kitchen"
+    name: "Oven"
+    host: "192.168.1.50"
+    key: "the-key-from-the-profile"
+    device_description: "383070390240000940_DeviceDescription.xml"
+    feature_mapping: "383070390240000940_FeatureMapping.xml"
 ```
 
-Environment variables are also supported:
+| Field | Default | Purpose |
+| --- | --- | --- |
+| `id` | Required | Identifies the oven to home apps and is never shown. Lower case letters, digits, `_` or `-`. A new ID is a new oven |
+| `name` | Required | The oven's name in home apps. At most 32 bytes |
+| `host` | Required | The oven's IP address or host name. Give the oven a fixed address on your router |
+| `key` | Required | The oven's key from its profile |
+| `device_description` | Required | The name of the oven's `DeviceDescription.xml` file in `profiles/` |
+| `feature_mapping` | Required | The name of the oven's `FeatureMapping.xml` file in `profiles/` |
+| `poll_interval` | `5` | Seconds between status reads |
 
-- `HC_OVEN_IP`
-- `HC_PSK64`
-- `HC_IDENTITY`
-- `HC_CIPHER`
-- `HC_DEVICE_XML`
-- `HC_FEATURE_XML`
-- `MATTER_STORAGE_FILE` (default: `data/homeconnect_oven_matter_storage.yml`)
+Restart the bridge after editing the config.
 
-  Matter 0.2 changed the storage format. Convert a device commissioned by an earlier build
-  once, offline, and it stays paired:
+### Matter devices
 
-  ```shell
-  bin/matter-storage migrate --from legacy:data/homeconnect_oven_matter_storage.json \
-                             --to yaml:data/homeconnect_oven_matter_storage.yml
-  ```
-- `HC_POLL_INTERVAL`
-- `LOG_LEVEL`
+Endpoint 0 is the Matter root and endpoint 1 is the bridge aggregator. Each oven is a bridged device, and its controls are endpoints under it, so a home app shows them together as one oven:
 
-For commissioning troubleshooting, set `LOG_LEVEL=debug`.
+| Control | Matter device | What it does |
+| --- | --- | --- |
+| Microwave Timer | Dimmable light | The slider sets a run time, 1-100% for 1-100 seconds. Switching it on starts the microwave at full power, off stops it |
+| Preheat Temp | Dimmable light | The slider sets a temperature, 0-100% for 100-200°C. Switching it on starts preheating, off stops it |
+| Cavity Temp | Temperature sensor | The temperature inside the oven |
+| Door State | Contact sensor | Open while the door is open |
+| Operation State | Contact sensor | Open while a program is running or paused |
+| Power | On/off switch | Switches the oven between on and standby |
+| Pause / Resume | On/off switch | On while a program runs. Off pauses it, on resumes it |
 
-## Docker
+Both sliders return to 0% when a program ends. A switch turned on at 0% goes straight back off, so set the slider first. Starting one program stops the other.
 
-Add the required keys into `.env`
+The first oven's own endpoint is 2 and its controls are 3 to 9. Endpoint numbers are kept in Matter state, so an oven keeps its devices when it's renamed, moved to another address, or the config is reordered.
 
+The bridge reads each oven's status every few seconds. An oven that can't be reached, or whose profile files are missing, shows as not responding after three failed reads. Changes made in the home app while it's away are dropped, never sent late. The bridge tries again every 5 seconds.
+
+## Docker Compose
+
+Run these commands on a server on the same LAN as the ovens and the Matter controller.
+
+Compose mounts `./config.yaml` and `./profiles/` read-only and stores Matter state in `./matter-data/`. Host networking provides Matter UDP and multicast DNS.
+
+Compose runs as UID and GID 1000 by default. Set these in `.env` if yours differ:
+
+| Setting | Default | Purpose |
+| --- | --- | --- |
+| `MATTER_UID`, `MATTER_GID` | `1000` | The account the bridge runs as, which needs to read `config.yaml` and `profiles/` and write to `matter-data/` |
+| `MATTER_PORT` | `5540` | The Matter UDP port |
+| `LOG_LEVEL` | `info` | `debug` logs every status read, `trace` every Home Connect frame |
+
+```sh
+docker compose pull
+docker compose up -d
+docker compose logs -f homeconnect-oven-matter
 ```
-HC_OVEN_IP=192.168.4.79
-HC_PSK64=gU_Z0uf9kitLaAaisFxUAo5A
-HC_DEVICE_XML=24000094_DeviceDescription.xml
-HC_FEATURE_XML=24000094_FeatureMapping.xml
+
+To build locally, uncomment `build: .` in `docker-compose.yml` and run `docker compose up -d --build`.
+
+Use the manual pairing code or QR payload printed on first start to add the bridge to your Matter controller. The bridge uses the Crystal Matter development attestation identity.
+
+### With matter-manager
+
+Add the bridge in the manager from `Crystal-Matter/homeconnect-oven-matter`, copy each oven's XML files into the bridge's `profiles/` directory on the server, then fill in the settings form and start the bridge.
+
+### Upgrading from 0.1
+
+Version 0.1 was a single Matter device with a fixed pairing code, configured through environment variables. This version is a bridge, which home apps see as a different device:
+
+1. Remove the old oven from your home app.
+2. Move the settings from `.env` into `config.yaml`: `HC_OVEN_IP` is `host`, `HC_PSK64` is `key`, and `HC_DEVICE_XML` and `HC_FEATURE_XML` are `device_description` and `feature_mapping`.
+3. Move the XML files from `certs/` to `profiles/`.
+4. Start the bridge and pair it with the code it prints. The old `data/` directory isn't used, and the image is now `stakach/homeconnect-oven-matter`.
+
+### Back up or move the bridge
+
+Stop the bridge before backing up `matter-data/`. Copy that directory, `profiles/` and `config.yaml` to the new host, then check ownership before starting Compose. Keep the backup private because it contains Matter pairing keys and the oven's key.
+
+### Publish the Docker image
+
+CI publishes the image after every push to `main` that passes the checks. It needs two settings in the GitHub repository, and skips publishing until the variable is set:
+
+- a `DOCKERHUB_USERNAME` variable, the Docker Hub account that owns `stakach/homeconnect-oven-matter`
+- a `DOCKERHUB_TOKEN` secret, a Docker Hub access token for that account with read and write access
+
+To publish by hand, sign in to Docker Hub, then run `./scripts/publish-image.sh`. It builds statically linked binaries for `linux/amd64` and `linux/arm64` and publishes both as `stakach/homeconnect-oven-matter:latest`.
+
+## Run locally
+
+Requires Crystal 1.22 or later, OpenSSL and libxml2.
+
+```sh
+shards install
+shards build homeconnect-oven-matter
+bin/homeconnect-oven-matter
 ```
 
-then
-
-```bash
-chmod -R a+rwX ./data
-docker compose up
-```
-
-`docker-compose.yml` uses `network_mode: host` and mounts:
-
-- `./certs -> /app/certs` (read-only)
-- `./data -> /app/data` (needs permissive write permissions)
-
-Build the image:
-
-```bash
-docker build -t homeconnect-matter .
-# OR
-docker buildx build --platform linux/arm64 --tag stakach/oven:latest --push .
-```
-
-## Validation
-
-For real oven validation, use read-only status checks first.
-Do not send program commands until manual iOS testing.
+| Environment variable | Default |
+| --- | --- |
+| `HOMECONNECT_CONFIG_FILE` | `config.yaml` |
+| `HOMECONNECT_PROFILE_DIR` | `profiles` |
+| `MATTER_STORAGE_FILE` | `data/homeconnect-oven-matter.yml` |
+| `MATTER_PORT` | `5540` |
+| `LOG_LEVEL` | `info` |

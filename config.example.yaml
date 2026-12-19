@@ -1,0 +1,7 @@
+oven:
+  - id: "kitchen"
+    name: "Oven"
+    host: "192.0.2.10"
+    key: "replace-with-the-key-from-the-profile"
+    device_description: "000000000000000000_DeviceDescription.xml"
+    feature_mapping: "000000000000000000_FeatureMapping.xml"

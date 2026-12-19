@@ -1,2 +1,4 @@
 require "spec"
-require "../src/homeconnect-oven"
+require "../src/homeconnect_oven"
+
+::Log.setup("*", :error)

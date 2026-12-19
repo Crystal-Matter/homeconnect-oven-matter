@@ -1,5 +1,8 @@
 class HomeconnectOven::Controller
-  Log = ::Log.for("homeconnect_oven.controller")
+  Log = HomeconnectOven::Log.for("controller")
+
+  PSK_IDENTITY = "homeconnect"
+  TLS_CIPHER   = "PSK"
 
   STATUS_OPERATION_STATE = "BSH.Common.Status.OperationState"
   STATUS_DOOR_STATE      = "BSH.Common.Status.DoorState"
@@ -13,6 +16,10 @@ class HomeconnectOven::Controller
   COMMAND_PAUSE               = "BSH.Common.Command.PauseProgram"
   COMMAND_RESUME              = "BSH.Common.Command.ResumeProgram"
   COMMAND_STOP                = "BSH.Common.Command.AbortProgram"
+
+  # The oven's profile can't be read
+  class ProfileError < Exception
+  end
 
   struct Snapshot
     INACTIVE_TOKENS = {
@@ -91,17 +98,28 @@ class HomeconnectOven::Controller
   @mutex : Mutex = Mutex.new
   @connected : Bool = false
 
+  # The controller for a configured oven, with its profile read from `profile_dir`
+  def self.new(config : OvenConfig, profile_dir : String, debug_frames : Bool = false) : self
+    new(
+      ip: config.host,
+      psk64: config.key,
+      device_xml_path: File.join(profile_dir, config.device_description),
+      feature_xml_path: File.join(profile_dir, config.feature_mapping),
+      debug_frames: debug_frames
+    )
+  end
+
   def initialize(
     ip : String,
     psk64 : String,
-    identity : String,
-    cipher : String,
     device_xml_path : String,
     feature_xml_path : String,
+    identity : String = PSK_IDENTITY,
+    cipher : String = TLS_CIPHER,
     debug_frames : Bool = false,
   )
-    device_xml = File.read(device_xml_path)
-    feature_xml = File.read(feature_xml_path)
+    device_xml = read_profile(device_xml_path)
+    feature_xml = read_profile(feature_xml_path)
     @description = HomeconnectLocal::Parser.parse_device_description(device_xml, feature_xml)
 
     @client = HomeconnectLocal::Client.new(
@@ -127,15 +145,15 @@ class HomeconnectOven::Controller
       return if @connected
 
       started_at = Time.instant
-      Log.info { "connecting to oven websocket host=#{@client.host}" }
+      Log.debug { "connecting to oven websocket host=#{@client.host}" }
       @client.connect
-      Log.info { "connected websocket host=#{@client.host}; loading description changes" }
+      Log.debug { "connected websocket host=#{@client.host}; loading description changes" }
       refresh_description_changes
-      Log.info { "description changes loaded; loading mandatory values" }
+      Log.debug { "description changes loaded; loading mandatory values" }
       refresh_values
       @connected = true
       elapsed_ms = (Time.instant - started_at).total_milliseconds.round(1)
-      Log.info { "oven client ready in #{elapsed_ms}ms" }
+      Log.debug { "oven client ready in #{elapsed_ms}ms" }
     end
   end
 
@@ -143,10 +161,10 @@ class HomeconnectOven::Controller
     @mutex.synchronize do
       return unless @connected
 
-      Log.info { "closing oven websocket host=#{@client.host}" }
+      Log.debug { "closing oven websocket host=#{@client.host}" }
       @client.close
       @connected = false
-      Log.info { "oven websocket closed" }
+      Log.debug { "oven websocket closed" }
     end
   end
 
@@ -250,6 +268,11 @@ class HomeconnectOven::Controller
       setting_for(SETTING_POWER).value_raw = JSON::Any.new(target_code.to_i64)
       @values_by_uid[setting_desc.uid] = JSON::Any.new(target_code.to_i64)
     end
+  end
+
+  private def read_profile(path : String) : String
+    raise ProfileError.new("The profile file #{path} is missing") unless File.file?(path)
+    File.read(path)
   end
 
   private def register_all_entities : Nil
